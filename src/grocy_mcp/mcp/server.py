@@ -723,15 +723,17 @@ def create_mcp_server() -> FastMCP:
     async def meal_plan_shopping_tool(
         start_date: str | None = None, end_date: str | None = None
     ) -> str:
-        """Add missing ingredients for all planned recipes to the shopping list.
+        """Add what a window of the meal plan needs beyond stock to the shopping list.
 
-        Scans the meal plan (optionally filtered by date range), finds all
-        scheduled recipes, and adds their unfulfilled ingredients to the
-        shopping list. This is the "plan meals → shop" workflow in one step.
+        Sums the window's planned recipes, at their servings, and planned products per
+        product, then nets that once against stock and against what is already on any
+        shopping list. Stock the meals planned from today up to the day before the window
+        will use does not count. A product already on the list has its line raised, so a
+        second run adds nothing.
 
         Args:
-            start_date: Optional start date filter (YYYY-MM-DD, inclusive).
-            end_date: Optional end date filter (YYYY-MM-DD, inclusive).
+            start_date: Optional first day of the window (YYYY-MM-DD, inclusive).
+            end_date: Optional last day of the window (YYYY-MM-DD, inclusive).
         """
         async with _get_client() as client:
             return await meal_plan_shopping(client, start_date, end_date)

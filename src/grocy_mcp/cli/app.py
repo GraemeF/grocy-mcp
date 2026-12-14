@@ -1057,7 +1057,7 @@ def cmd_meal_plan_shopping(
     start_date: str | None = typer.Option(None, "--from", help="Start date (YYYY-MM-DD)."),
     end_date: str | None = typer.Option(None, "--to", help="End date (YYYY-MM-DD)."),
 ) -> None:
-    """Add missing ingredients for all planned recipes to the shopping list."""
+    """Add what a window of the meal plan needs beyond stock to the shopping list."""
 
     async def _inner():
         async with _client() as client:
