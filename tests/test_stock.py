@@ -91,12 +91,24 @@ async def test_stock_product_info(mock_client):
     mock_client.get_stock_product.return_value = {
         "product": {"id": 1, "name": "Milk"},
         "stock_amount": 3,
-        "next_best_before_date": "2026-04-01",
+        "next_due_date": "2026-04-01",
     }
     with patch("grocy_mcp.core.stock.resolve_product", return_value=1):
         result = await stock_product_info(mock_client, "Milk")
         mock_client.get_stock_product.assert_called_once_with(1)
         assert "Milk" in result
+        assert "Next best before: 2026-04-01" in result
+
+
+async def test_stock_product_info_without_a_due_date_says_unknown(mock_client):
+    mock_client.get_stock_product.return_value = {
+        "product": {"id": 1, "name": "Milk"},
+        "stock_amount": 0,
+        "next_due_date": None,
+    }
+    with patch("grocy_mcp.core.stock.resolve_product", return_value=1):
+        result = await stock_product_info(mock_client, "Milk")
+        assert "Next best before: unknown" in result
 
 
 async def test_stock_transfer(mock_client):

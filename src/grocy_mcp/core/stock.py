@@ -63,7 +63,7 @@ async def stock_product_info(client: GrocyClient, product: str) -> str:
     product_data = info.get("product") or {}
     name = product_data.get("name", f"Product {product_id}")
     amount = info.get("stock_amount", 0)
-    best_before = info.get("next_best_before_date", "unknown")
+    best_before = info.get("next_due_date") or "unknown"
 
     return f"Product: {name}\n  In stock: {amount}\n  Next best before: {best_before}"
 
