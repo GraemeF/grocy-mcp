@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Parent product stock**: stock overview, product info, barcode lookup and the recipe consume preview count the stock of the products under a parent, and product info and barcode lookup list each one
+
 ### Added
 
 - **Testbed layer**: in-repo `testbed/` package for deterministic and provider-backed end-to-end Grocy workflow validation

@@ -178,6 +178,19 @@ async def test_recipe_remove_ingredient(mock_client):
     assert "42" in result
 
 
+async def test_recipe_consume_preview_counts_the_stock_of_a_parents_children(mock_client):
+    mock_client.get_objects.side_effect = [
+        [{"recipe_id": 1, "product_id": 139, "amount": 1}],
+        [{"id": 139, "name": "Hot sauce"}],
+    ]
+    mock_client.get_stock.return_value = [
+        {"product_id": 139, "amount": 0, "amount_aggregated": 2, "is_aggregated_amount": 1},
+    ]
+    with patch("grocy_mcp.core.recipes.resolve_recipe", return_value=1):
+        result = await recipe_consume_preview(mock_client, "Pancakes")
+    assert "Hot sauce: 1 — OK" in result
+
+
 async def test_recipe_consume_preview(mock_client):
     mock_client.get_objects.side_effect = [
         # recipes_pos

@@ -16,6 +16,9 @@ async def stock_overview(client: GrocyClient) -> str:
         product = item.get("product") or {}
         name = product.get("name", f"Product {item.get('product_id')}")
         amount = item.get("amount", 0)
+        if item.get("is_aggregated_amount"):
+            total = item["amount_aggregated"]
+            amount = f"{total}, counting the products under it ({amount} of its own)"
         lines.append(f"  [{item.get('product_id', '?')}] {name} — {amount}")
     return "\n".join(lines)
 
@@ -55,6 +58,33 @@ async def stock_expiring(client: GrocyClient) -> str:
     return "\n".join(lines)
 
 
+def _amount_in_stock_unit(info: dict, amount: float) -> str:
+    unit = info["quantity_unit_stock"]
+    return f"{amount} {unit['name'] if amount == 1 else unit['name_plural']}"
+
+
+def _own_stock(info: dict) -> str:
+    amount = _amount_in_stock_unit(info, info["stock_amount"])
+    return f"{amount}, next best before {info.get('next_due_date') or 'unknown'}"
+
+
+async def _parent_stock_lines(client: GrocyClient, parent: dict) -> list[str]:
+    """Describe a parent product's stock with that of each product under it.
+
+    Grocy's stock_amount for a parent leaves its children out.
+    """
+    children = await client.get_objects("products", f"parent_product_id={parent['product']['id']}")
+    total = _amount_in_stock_unit(parent, parent["stock_amount_aggregated"])
+    lines = [
+        f"  In stock: {total}, counting the products under it",
+        f"    Its own stock: {_own_stock(parent)}",
+    ]
+    for child in children:
+        info = await client.get_stock_product(child["id"])
+        lines.append(f"    [{child['id']}] {child['name']}: {_own_stock(info)}")
+    return lines
+
+
 async def stock_product_info(client: GrocyClient, product: str) -> str:
     """Return detailed stock information for a specific product."""
     product_id = await resolve_product(client, product)
@@ -62,6 +92,8 @@ async def stock_product_info(client: GrocyClient, product: str) -> str:
 
     product_data = info.get("product") or {}
     name = product_data.get("name", f"Product {product_id}")
+    if info.get("has_childs"):
+        return "\n".join([f"Product: {name}", *await _parent_stock_lines(client, info)])
     amount = info.get("stock_amount", 0)
     best_before = info.get("next_due_date") or "unknown"
 
@@ -149,5 +181,7 @@ async def stock_barcode_lookup(client: GrocyClient, barcode: str) -> str:
     info = await client.get_stock_by_barcode(barcode)
     product = info.get("product") or {}
     name = product.get("name", f"Barcode {barcode}")
+    if info.get("has_childs"):
+        return "\n".join([f"Barcode {barcode}: {name}", *await _parent_stock_lines(client, info)])
     amount = info.get("stock_amount", 0)
     return f"Barcode {barcode}: {name} — {amount} in stock."

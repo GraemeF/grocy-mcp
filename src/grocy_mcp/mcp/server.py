@@ -137,8 +137,10 @@ def create_mcp_server() -> FastMCP:
     async def stock_overview_tool() -> str:
         """List all products currently in stock with their quantities.
 
-        Returns each product with its ID, name, and amount. Use this to see
-        what is available before adding, consuming, or transferring stock.
+        Returns each product with its ID, name, and amount. A parent product's
+        amount counts the products under it, which are also listed themselves.
+        Use this to see what is available before adding, consuming, or
+        transferring stock.
         """
         async with _get_client() as client:
             return await stock_overview(client)
@@ -156,7 +158,8 @@ def create_mcp_server() -> FastMCP:
     async def stock_product_info_tool(product: str) -> str:
         """Get detailed stock information for a single product.
 
-        Returns current amount, best-before date, and product metadata.
+        Returns the current amount and next best-before date. For a parent product,
+        the amount counts the products under it, and each one's own stock is listed.
 
         Args:
             product: Product name (e.g. "Milk") or numeric product ID.
@@ -253,7 +256,8 @@ def create_mcp_server() -> FastMCP:
     async def stock_barcode_lookup_tool(barcode: str) -> str:
         """Look up a product and its current stock level by exact barcode.
 
-        Returns the product name and quantity in stock. For partial or name-based
+        Returns the product name and quantity in stock, counting the products under
+        a parent product and listing each one's own stock. For partial or name-based
         searches, use stock_search_tool instead.
 
         Args:

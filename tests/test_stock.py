@@ -111,6 +111,101 @@ async def test_stock_product_info_without_a_due_date_says_unknown(mock_client):
         assert "Next best before: unknown" in result
 
 
+WINE = {
+    "product": {"id": 275, "name": "Sauvignon blanc and prosecco"},
+    "stock_amount": 0,
+    "stock_amount_aggregated": 4,
+    "has_childs": True,
+    "next_due_date": None,
+    "quantity_unit_stock": {"name": "Bottle", "name_plural": "Bottles"},
+}
+SAUVIGNON_BLANC = {
+    "product": {"id": 72, "name": "Sauvignon blanc"},
+    "stock_amount": 0,
+    "stock_amount_aggregated": 0,
+    "has_childs": False,
+    "next_due_date": None,
+    "quantity_unit_stock": {"name": "Bottle", "name_plural": "Bottles"},
+}
+PROSECCO = {
+    "product": {"id": 207, "name": "Prosecco"},
+    "stock_amount": 4,
+    "stock_amount_aggregated": 4,
+    "has_childs": False,
+    "next_due_date": "2027-06-30",
+    "quantity_unit_stock": {"name": "Bottle", "name_plural": "Bottles"},
+}
+
+
+@pytest.fixture
+def wine_client():
+    details = {d["product"]["id"]: d for d in (WINE, SAUVIGNON_BLANC, PROSECCO)}
+    products = [
+        {"id": 275, "name": "Sauvignon blanc and prosecco", "parent_product_id": None},
+        {"id": 72, "name": "Sauvignon blanc", "parent_product_id": 275},
+        {"id": 207, "name": "Prosecco", "parent_product_id": 275},
+    ]
+
+    async def get_objects(entity, query=None):
+        assert entity == "products"
+        if query is None:
+            return products
+        field, value = query.split("=")
+        return [p for p in products if str(p[field]) == value]
+
+    client = AsyncMock()
+    client.get_stock_product.side_effect = lambda product_id: details[product_id]
+    client.get_objects.side_effect = get_objects
+    client.get_stock_by_barcode.return_value = WINE
+    return client
+
+
+PARENT_STOCK_LINES = """\
+  In stock: 4 Bottles, counting the products under it
+    Its own stock: 0 Bottles, next best before unknown
+    [72] Sauvignon blanc: 0 Bottles, next best before unknown
+    [207] Prosecco: 4 Bottles, next best before 2027-06-30"""
+
+
+async def test_stock_product_info_of_a_parent_counts_each_child(wine_client):
+    result = await stock_product_info(wine_client, "275")
+    assert result == f"Product: Sauvignon blanc and prosecco\n{PARENT_STOCK_LINES}"
+
+
+async def test_stock_product_info_of_a_child_gives_its_own_stock(wine_client):
+    result = await stock_product_info(wine_client, "207")
+    assert result == "Product: Prosecco\n  In stock: 4\n  Next best before: 2027-06-30"
+
+
+async def test_stock_barcode_lookup_of_a_parent_counts_each_child(wine_client):
+    result = await stock_barcode_lookup(wine_client, "123")
+    assert result == f"Barcode 123: Sauvignon blanc and prosecco\n{PARENT_STOCK_LINES}"
+
+
+async def test_stock_overview_of_a_parent_counts_its_children(mock_client):
+    mock_client.get_stock.return_value = [
+        {
+            "product_id": 275,
+            "amount": 0,
+            "amount_aggregated": 4,
+            "is_aggregated_amount": 1,
+            "product": {"id": 275, "name": "Sauvignon blanc and prosecco"},
+        },
+        {
+            "product_id": 207,
+            "amount": 4,
+            "amount_aggregated": 4,
+            "is_aggregated_amount": 0,
+            "product": {"id": 207, "name": "Prosecco"},
+        },
+    ]
+    assert await stock_overview(mock_client) == (
+        "Current stock:\n"
+        "  [275] Sauvignon blanc and prosecco — 4, counting the products under it (0 of its own)\n"
+        "  [207] Prosecco — 4"
+    )
+
+
 async def test_stock_transfer(mock_client):
     mock_client.transfer_stock.return_value = [{"id": 10}]
     with (

@@ -92,7 +92,7 @@ async def recipe_consume_preview(client: GrocyClient, recipe: str) -> str:
     stock_items = await client.get_stock()
     stock_map = {}
     for s in stock_items:
-        stock_map[s.get("product_id")] = s.get("amount", 0)
+        stock_map[s.get("product_id")] = s.get("amount_aggregated", s.get("amount", 0))
 
     lines = [f"Preview — consuming recipe '{recipe}' would deduct:"]
     for pos in recipe_positions:
